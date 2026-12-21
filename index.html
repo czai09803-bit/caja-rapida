@@ -1,0 +1,292 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#1f4e78">
+<title>Caja rápida</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon.png">
+<link rel="apple-touch-icon" href="icon.png">
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;font-family:Arial,Helvetica,sans-serif;background:#eef2f6;color:#1b2430}
+header{background:#1f4e78;color:#fff;padding:10px 12px;position:sticky;top:0;z-index:5;display:flex;align-items:center;justify-content:space-between;gap:8px}
+header h1{font-size:18px;margin:0}
+.tabs{display:flex;gap:6px}
+.tabs button{border:0;border-radius:8px;padding:8px 12px;font-size:14px;font-weight:bold;background:rgba(255,255,255,.15);color:#fff}
+.tabs button.on{background:#fff;color:#1f4e78}
+main{padding:12px;max-width:520px;margin:auto}
+.card{background:#fff;border-radius:14px;padding:14px;margin-bottom:12px;box-shadow:0 1px 3px rgba(0,0,0,.08)}
+label{font-size:13px;color:#5a6675;display:block;margin:10px 0 4px}
+label:first-child{margin-top:0}
+.money{width:100%;font-size:30px;font-weight:bold;padding:10px 12px;border:2px solid #cfd8e3;border-radius:10px;outline:none}
+.money:focus{border-color:#1f4e78}
+.seg{display:flex;gap:6px}
+.seg button{flex:1;font-size:17px;padding:14px 4px;border-radius:10px;border:2px solid #cfd8e3;background:#f7f9fb;font-weight:bold;color:#5a6675}
+.seg button.on.ef{background:#2e7d32;border-color:#2e7d32;color:#fff}
+.seg button.on.ba{background:#1565c0;border-color:#1565c0;color:#fff}
+.seg button.on.mx{background:#6a1b9a;border-color:#6a1b9a;color:#fff}
+.quick{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.quick button{flex:1 0 30%;padding:12px 0;font-size:15px;border-radius:8px;border:1px solid #cfd8e3;background:#f7f9fb}
+.info{margin-top:10px;padding:10px 12px;border-radius:10px;background:#f3e5f5;font-size:15px;display:flex;justify-content:space-between;align-items:center}
+.info b{font-size:22px}
+.vuelto{margin-top:12px;padding:12px;border-radius:10px;background:#fff8e1;font-size:16px;display:flex;justify-content:space-between;align-items:center}
+.vuelto b{font-size:30px}
+.vuelto.bad{background:#fdecea;color:#c62828}
+.note{width:100%;font-size:16px;padding:10px;border:1px solid #cfd8e3;border-radius:10px}
+.save{width:100%;margin-top:14px;padding:16px;font-size:20px;font-weight:bold;border:0;border-radius:12px;background:#1f4e78;color:#fff}
+.addbtn{width:100%;padding:16px;font-size:20px;font-weight:bold;border:0;border-radius:12px;background:#ff8f00;color:#fff}
+.save:active,.addbtn:active{opacity:.8}
+.cart .it{display:flex;align-items:center;gap:8px;padding:8px 0;border-top:1px solid #eef1f4;font-size:15px}
+.cart .it .c{flex:1;color:#5a6675;font-size:13px}
+.cart .it .c b{color:#1b2430;font-size:16px}
+.cart .it button{border:1px solid #cfd8e3;background:#fff;border-radius:8px;width:34px;height:34px;font-size:18px}
+.cart .it .x{color:#c62828;border:0}
+.sum{background:#1f4e78;color:#fff}
+.sum .top{display:flex;justify-content:space-between;align-items:center}
+.sum input{border:0;border-radius:8px;padding:6px 8px;font-size:15px}
+.big{font-size:34px;font-weight:bold;margin:10px 0 8px}
+.big small{font-size:13px;font-weight:normal;opacity:.8;display:block}
+.stats{display:flex;gap:8px}
+.stats div{flex:1;background:rgba(255,255,255,.14);border-radius:10px;padding:6px 8px;font-size:12px}
+.stats b{display:block;font-size:16px;margin-top:2px}
+.list h2{font-size:15px;margin:0 0 8px;display:flex;justify-content:space-between}
+.row{display:flex;align-items:center;gap:10px;padding:10px 0;border-top:1px solid #eef1f4}
+.tag{font-size:11px;font-weight:bold;padding:3px 7px;border-radius:6px;color:#fff;min-width:62px;text-align:center}
+.tag.ef{background:#2e7d32}.tag.ba{background:#1565c0}.tag.mx{background:#6a1b9a}
+.row .det{flex:1;font-size:13px;color:#5a6675}
+.row .det b{font-size:17px;color:#1b2430}
+.row .del{border:0;background:none;color:#c62828;font-size:20px;padding:4px 8px}
+.empty{color:#8a96a3;text-align:center;padding:14px 0;font-size:14px}
+.tools{display:flex;gap:8px}
+.tools button{flex:1;padding:12px;font-size:14px;border-radius:10px;border:1px solid #cfd8e3;background:#fff}
+.toast{z-index:40;position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#1b2430;color:#fff;padding:10px 18px;border-radius:20px;font-size:15px;opacity:0;transition:.25s;pointer-events:none;white-space:nowrap}
+.toast.show{opacity:1}
+.ov{position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:20;display:none;align-items:center;justify-content:center;padding:14px}
+.ov.show{display:flex}
+.modal{background:#fff;border-radius:16px;padding:18px;width:100%;max-width:420px}
+.modal h3{margin:0 0 10px;font-size:18px}
+.mbtns{display:flex;gap:10px;margin-top:12px}
+.mbtns button{flex:1;padding:14px;font-size:17px;border-radius:12px;border:0;font-weight:bold}
+.hide{display:none!important}
+</style>
+</head>
+<body>
+<header>
+  <h1>Caja rápida</h1>
+  <div class="tabs">
+    <button id="tabCaja" class="on" onclick="show('caja')">Caja</button>
+    <button id="tabRes" onclick="show('res')">Resumen</button>
+  </div>
+</header>
+
+<!-- ===== CAJA ===== -->
+<main id="pCaja">
+  <div class="card cart">
+    <button class="addbtn" onclick="askPrice()">+ Agregar precio</button>
+    <div id="cart"></div>
+  </div>
+
+  <div class="card">
+    <label>Total de la venta</label>
+    <input class="money" id="amt" inputmode="decimal" placeholder="0.00" autocomplete="off">
+
+    <label>Forma de pago</label>
+    <div class="seg">
+      <button id="bEf" class="ef on" onclick="setPay('Efectivo')">Efectivo</button>
+      <button id="bBa" class="ba" onclick="setPay('Banco')">Banco</button>
+      <button id="bMx" class="mx" onclick="setPay('Mixto')">Mixto</button>
+    </div>
+
+    <div id="mixBox" class="hide">
+      <label>Monto pagado por banco</label>
+      <input class="money" id="bank" inputmode="decimal" placeholder="0.00" autocomplete="off">
+      <div class="info"><span>Falta en efectivo</span><b id="cashPart">S/ 0.00</b></div>
+    </div>
+
+    <div id="cashBox">
+      <label>Efectivo recibido</label>
+      <input class="money" id="rec" inputmode="decimal" placeholder="0.00" autocomplete="off">
+      <div class="quick">
+        <button onclick="quick(0)">Exacto</button>
+        <button onclick="quick(10)">10</button>
+        <button onclick="quick(20)">20</button>
+        <button onclick="quick(50)">50</button>
+        <button onclick="quick(100)">100</button>
+        <button onclick="quick(200)">200</button>
+      </div>
+      <div class="vuelto" id="vBox"><span>Vuelto</span><b id="vuelto">S/ 0.00</b></div>
+    </div>
+
+    <label>Nota (opcional)</label>
+    <input class="note" id="note" placeholder="Cliente, Yape, N° operación…" autocomplete="off">
+
+    <button class="save" onclick="save()">Guardar venta</button>
+  </div>
+  <p style="font-size:12px;color:#8a96a3;text-align:center">Funciona sin internet. Los datos se guardan en este teléfono.</p>
+</main>
+
+<!-- ===== RESUMEN ===== -->
+<main id="pRes" class="hide">
+  <div class="card sum">
+    <div class="top"><b>Resumen</b><input type="date" id="day"></div>
+    <div class="big"><small>TOTAL DEL DÍA</small><span id="tTotal">S/ 0.00</span></div>
+    <div class="stats">
+      <div>Efectivo<b id="tEf">S/ 0.00</b></div>
+      <div>Banco<b id="tBa">S/ 0.00</b></div>
+      <div>Ventas<b id="tN">0</b></div>
+    </div>
+  </div>
+  <div class="card list">
+    <h2><span>Ventas</span><span id="cnt"></span></h2>
+    <div id="list"></div>
+  </div>
+  <div class="tools">
+    <button onclick="copySummary()">Copiar resumen</button>
+    <button onclick="exportCSV()">Descargar Excel (CSV)</button>
+  </div>
+  <button class="save" style="background:#ff8f00" onclick="show('caja')">Volver a la caja</button>
+</main>
+
+<div class="toast" id="toast"></div>
+
+<div class="ov" id="askOv">
+  <div class="modal">
+    <h3>Precio del producto</h3>
+    <input class="money" id="askIn" inputmode="decimal" placeholder="0.00" autocomplete="off">
+    <div class="mbtns">
+      <button style="background:#eef1f4;color:#1b2430" onclick="askDone(false)">Cancelar</button>
+      <button style="background:#1f4e78;color:#fff" onclick="askDone(true)">OK</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const KEY='caja_rapida_v1';
+let data={}; try{data=JSON.parse(localStorage.getItem(KEY))||{}}catch(e){data={}}
+let pay='Efectivo', cart=[];
+const $=id=>document.getElementById(id);
+const fmt=n=>'S/ '+(Number(n)||0).toFixed(2);
+const num=v=>{v=String(v).replace(',','.').trim();return v===''?NaN:parseFloat(v)};
+const r2=n=>Math.round(n*100)/100;
+const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+$('day').value=today();
+function store(){try{localStorage.setItem(KEY,JSON.stringify(data))}catch(e){toast('¡No se pudo guardar!')}}
+function sales(){return data[$('day').value]||[]}
+function toast(t){const e=$('toast');e.textContent=t;e.classList.add('show');clearTimeout(e._t);e._t=setTimeout(()=>e.classList.remove('show'),1800)}
+function esc(s){return String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
+
+/* ---- pantallas ---- */
+function show(p){
+  $('pCaja').classList.toggle('hide',p!=='caja');$('pRes').classList.toggle('hide',p!=='res');
+  $('tabCaja').classList.toggle('on',p==='caja');$('tabRes').classList.toggle('on',p==='res');
+  if(p==='res'){$('day').value=today();render()}
+  window.scrollTo(0,0);
+}
+
+/* ---- carrito ---- */
+function cartTotal(){return cart.reduce((t,i)=>t+i.p*i.q,0)}
+function renderCart(){
+  $('cart').innerHTML=cart.map((it,k)=>`<div class="it">
+    <div class="c"><b>${fmt(it.p)}</b> × ${it.q}<br>Producto ${k+1}</div>
+    <button onclick="qty(${k},-1)">−</button><button onclick="qty(${k},1)">+</button>
+    <button class="x" onclick="rmItem(${k})">✕</button></div>`).join('');
+  if(cart.length){$('amt').value=cartTotal().toFixed(2)}
+  calc();
+}
+function qty(k,d){cart[k].q+=d;if(cart[k].q<=0)cart.splice(k,1);if(!cart.length)$('amt').value='';renderCart()}
+function rmItem(k){cart.splice(k,1);if(!cart.length)$('amt').value='';renderCart()}
+function askPrice(){$('askIn').value='';$('askOv').classList.add('show');setTimeout(()=>$('askIn').focus(),100)}
+function askDone(ok){
+  $('askOv').classList.remove('show');if(!ok)return;
+  const n=num($('askIn').value);if(isNaN(n)||n<=0){toast('Precio no válido');return}
+  cart.push({p:n,q:1});renderCart();toast('+ '+fmt(n));
+}
+$('askIn').addEventListener('keydown',e=>{if(e.key==='Enter')askDone(true)});
+
+/* ---- pago ---- */
+function setPay(p){
+  pay=p;
+  $('bEf').classList.toggle('on',p==='Efectivo');$('bBa').classList.toggle('on',p==='Banco');$('bMx').classList.toggle('on',p==='Mixto');
+  $('cashBox').classList.toggle('hide',p==='Banco');$('mixBox').classList.toggle('hide',p!=='Mixto');
+  calc();
+}
+function cashDue(){ // cuánto hay que cobrar en efectivo
+  const a=num($('amt').value);if(isNaN(a))return NaN;
+  if(pay==='Mixto'){const b=num($('bank').value);return r2(a-(isNaN(b)?0:b))}
+  return a;
+}
+function quick(v){const d=cashDue();$('rec').value=v===0?(isNaN(d)?'':d.toFixed(2)):v;calc()}
+function calc(){
+  const d=cashDue(),box=$('vBox');
+  $('cashPart').textContent=isNaN(d)?'S/ 0.00':fmt(d);
+  const r=num($('rec').value);
+  if(isNaN(d)||isNaN(r)){$('vuelto').textContent='S/ 0.00';box.classList.remove('bad');return}
+  const v=r2(r-d);$('vuelto').textContent=v<0?'Falta '+fmt(-v):fmt(v);box.classList.toggle('bad',v<0);
+}
+['amt','rec','bank'].forEach(id=>$(id).addEventListener('input',calc));
+
+function save(){
+  const a=num($('amt').value);
+  if(isNaN(a)||a<=0){toast('Pon el total');$('amt').focus();return}
+  let ef=0,ba=0,r=null,v=null;
+  if(pay==='Banco'){ba=a}
+  else{
+    if(pay==='Mixto'){
+      ba=num($('bank').value);
+      if(isNaN(ba)||ba<=0){toast('Pon el monto del banco');$('bank').focus();return}
+      if(ba>=a){toast('Banco cubre todo: elige "Banco"');return}
+    }
+    ef=r2(a-ba);
+    r=num($('rec').value);if(isNaN(r))r=ef;
+    if(r<ef){toast('Efectivo recibido es menos');return}
+    v=r2(r-ef);
+  }
+  const d=today();
+  (data[d]=data[d]||[]).push({t:new Date().toTimeString().slice(0,5),a,p:pay,ef,ba,r,v,n:$('note').value.trim(),it:cart.length?cart.map(i=>[null,i.p,i.q]):undefined});
+  store();cart=[];$('amt').value='';$('rec').value='';$('bank').value='';$('note').value='';renderCart();setPay('Efectivo');
+  toast(v!=null?'Guardado · Vuelto '+fmt(v):'Guardado');
+}
+
+/* ---- resumen ---- */
+const sEf=s=>s.ef!=null?s.ef:(s.p==='Efectivo'?s.a:0);
+const sBa=s=>s.ba!=null?s.ba:(s.p==='Banco'?s.a:0);
+function totals(){let ef=0,ba=0;sales().forEach(s=>{ef+=sEf(s);ba+=sBa(s)});return{ef,ba,t:ef+ba,n:sales().length}}
+function del(i){
+  const s=sales()[i];if(!confirm('¿Borrar la venta de '+fmt(s.a)+' ('+s.t+')?'))return;
+  sales().splice(i,1);store();render();
+}
+function render(){
+  const T=totals();$('tTotal').textContent=fmt(T.t);$('tEf').textContent=fmt(T.ef);$('tBa').textContent=fmt(T.ba);$('tN').textContent=T.n;$('cnt').textContent=T.n?T.n+' ventas':'';
+  const L=sales(),cls={Efectivo:'ef',Banco:'ba',Mixto:'mx'};
+  $('list').innerHTML=L.length?L.map((s,i)=>({s,i})).reverse().map(({s,i})=>{
+    let d='';
+    if(s.p==='Mixto')d='<br>Banco '+fmt(sBa(s))+' · Efectivo '+fmt(sEf(s));
+    if(s.p!=='Banco'&&s.r!=null)d+='<br>Recibido '+fmt(s.r)+' · Vuelto '+fmt(s.v);
+    if(s.it)d+='<br>'+s.it.reduce((t,x)=>t+x[2],0)+' productos';
+    if(s.n)d+='<br>'+esc(s.n);
+    return `<div class="row"><span class="tag ${cls[s.p]||'ef'}">${s.p}</span>
+    <div class="det"><b>${fmt(s.a)}</b> · ${s.t}${d}</div>
+    <button class="del" onclick="del(${i})">✕</button></div>`}).join(''):'<div class="empty">Todavía no hay ventas</div>';
+}
+function summaryText(){const T=totals();return `Ventas ${$('day').value}\nTotal: ${fmt(T.t)}\nEfectivo: ${fmt(T.ef)}\nBanco: ${fmt(T.ba)}\nN° de ventas: ${T.n}`}
+function copySummary(){
+  const t=summaryText();
+  if(navigator.clipboard&&window.isSecureContext){navigator.clipboard.writeText(t).then(()=>toast('Resumen copiado'),()=>prompt('Copia el resumen:',t))}
+  else prompt('Copia el resumen:',t);
+}
+function exportCSV(){
+  const rows=[['N°','Hora','Total','Pago','Efectivo','Banco','Recibido','Vuelto','Nota']];
+  sales().forEach((s,i)=>rows.push([i+1,s.t,s.a.toFixed(2),s.p,sEf(s).toFixed(2),sBa(s).toFixed(2),s.r==null?'':s.r.toFixed(2),s.v==null?'':s.v.toFixed(2),s.n||'']));
+  const T=totals();rows.push([],['','Total',T.t.toFixed(2)],['','Efectivo',T.ef.toFixed(2)],['','Banco',T.ba.toFixed(2)]);
+  const csv='\ufeff'+rows.map(r=>r.map(x=>'"'+String(x??'').replace(/"/g,'""')+'"').join(',')).join('\r\n');
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));a.download='Ventas '+$('day').value+'.csv';a.click();
+}
+$('day').addEventListener('change',render);
+renderCart();
+if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js');
+try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
+</script>
+</body>
+</html>
