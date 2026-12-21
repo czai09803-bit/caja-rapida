@@ -190,7 +190,7 @@ label:first-child{margin-top:0}
     <div class="st"><span id="sCount">0 productos</span><b id="sTotal">S/ 0.00</b></div>
     <button onclick="closeScan()">✕ Terminar</button>
   </div>
-  <div class="frame"><video id="video" playsinline muted></video><button class="camsw" onclick="nextCam()">🔄 Cámara</button></div>
+  <div class="frame"><video id="video" playsinline muted></video><button class="camsw" id="torchBtn" style="right:auto;left:8px;font-size:15px;padding:10px 14px" onclick="toggleTorch()">🔦 Luz</button><button class="camsw" onclick="nextCam()">🔄 Cámara</button></div>
   <div class="banner" id="banner">Apunta al código de barras</div>
   <div class="slist" id="slist"></div>
   <input type="file" id="photo" accept="image/*" capture="environment" style="display:none">
@@ -341,7 +341,12 @@ document.addEventListener('keydown',e=>{
 });
 
 /* cámara */
-let camIdx=-1,cams=[];
+let camIdx=-1,cams=[],torchOn=false;
+async function setTorch(on){
+  const tr=stream&&stream.getVideoTracks()[0];if(!tr)return false;
+  try{await tr.applyConstraints({advanced:[{torch:on}]});torchOn=on;$('torchBtn').style.background=on?'#fbc02d':'';$('torchBtn').style.color=on?'#000':'';return true}catch(e){return false}
+}
+async function toggleTorch(){if(!(await setTorch(!torchOn)))toast('Esta cámara no tiene linterna. Prueba 🔄 Cámara')}
 async function startCam(){
   if(stream){stream.getTracks().forEach(t=>t.stop());stream=null}
   const v={width:{ideal:1280},height:{ideal:720}};
@@ -354,6 +359,7 @@ async function startCam(){
     if(Object.keys(adv).length)await tr.applyConstraints({advanced:[adv]});
   }catch(e){}
   const el=$('video');el.srcObject=stream;await el.play();
+  if(torchOn)setTorch(true);else{$('torchBtn').style.background='';$('torchBtn').style.color=''}
   if(!cams.length){try{cams=(await navigator.mediaDevices.enumerateDevices()).filter(d=>d.kind==='videoinput').map(d=>d.deviceId)}catch(e){}
     const id=tr.getSettings&&tr.getSettings().deviceId;camIdx=Math.max(0,cams.indexOf(id))}
   try{localStorage.setItem('caja_cam',cams[camIdx]||'')}catch(e){}
