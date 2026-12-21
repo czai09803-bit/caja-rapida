@@ -84,9 +84,11 @@ label:first-child{margin-top:0}
 .sov{position:fixed;inset:0;background:#eef2f6;z-index:25;display:none;flex-direction:column}
 .sov.show{display:flex}
 .sbar{background:#1b2430;color:#fff;display:flex;align-items:center;justify-content:space-between;padding:10px 12px;gap:10px}
-.sbar .st{font-size:13px;opacity:.8}.sbar .st b{display:block;font-size:22px;opacity:1}
+.sbar .st{font-size:13px}.sbar .st>span{opacity:.75}
+.sbig{display:flex;align-items:baseline;gap:6px;margin-top:2px}.sbig #sCount{font-size:30px;font-weight:bold;color:#ffd54f}.sbig small{font-size:14px;opacity:.85}.sbig .sep{opacity:.5}.sbig #sTotal{font-size:22px;font-weight:bold}
+.csum{display:flex;justify-content:space-between;align-items:center;margin-top:10px;padding:10px 12px;border-radius:10px;background:#eef2f6;font-size:15px;color:#5a6675}.csum b{font-size:20px;color:#1b2430}
 .sbar button{background:#c62828;color:#fff;border:0;border-radius:10px;padding:12px 16px;font-size:17px;font-weight:bold}
-.frame{position:relative;background:#000;height:42vh;flex:none}
+.frame{position:relative;background:#000;height:42vh;flex:none;overflow:hidden}
 #video{width:100%;height:100%;object-fit:cover;display:block}
 .camsw{position:absolute;right:8px;bottom:8px;z-index:2;background:rgba(0,0,0,.55);color:#fff;border:0;border-radius:8px;padding:8px 10px;font-size:13px}
 .frame:after{content:"";position:absolute;left:20%;right:20%;top:30%;bottom:30%;border:3px solid #ff5252;border-radius:10px;box-shadow:0 0 0 2000px rgba(0,0,0,.25)}
@@ -128,6 +130,7 @@ label:first-child{margin-top:0}
       <button onclick="askCode()">⌨️ Código</button>
     </div>
     <div id="cart"></div>
+    <div class="csum hide" id="cartSum"></div>
   </div>
 
   <div class="card">
@@ -203,7 +206,7 @@ label:first-child{margin-top:0}
 
 <div class="sov" id="scanOv">
   <div class="sbar">
-    <div class="st"><span id="sOrder" style="font-weight:bold"></span> · <span id="sCount">0 productos</span><b id="sTotal">S/ 0.00</b></div>
+    <div class="st"><span id="sOrder" style="font-weight:bold"></span><div class="sbig"><span id="sCount">0</span><small id="sCountL">productos</small><span class="sep">·</span><span id="sTotal">S/ 0.00</span></div></div>
     <button onclick="closeScan()">✕ Terminar</button>
   </div>
   <div class="frame"><video id="video" playsinline muted></video><button class="camsw" id="torchBtn" style="right:auto;left:8px;font-size:15px;padding:10px 14px" onclick="toggleTorch()">🔦 Luz</button><button class="camsw" onclick="nextCam()">🔄 Cámara</button><button class="camsw hide" id="zoomBtn" style="top:8px;bottom:auto;font-size:15px;padding:10px 14px" onclick="nextZoom()">🔍 1x</button></div>
@@ -295,7 +298,8 @@ function addItem(code,price,name){
 }
 function renderScanList(){
   const n=cart.reduce((t,i)=>t+i.q,0);
-  $('sCount').textContent=n+(n===1?' producto':' productos');$('sTotal').textContent=fmt(cartTotal());
+  $('sCount').textContent=n;$('sCountL').textContent=n===1?'producto':'productos';
+  $('cartSum').innerHTML=n?`<span><b>${n}</b> ${n===1?'producto':'productos'}</span><span>Total <b>${fmt(cartTotal())}</b></span>`:'';$('cartSum').classList.toggle('hide',!n);$('sTotal').textContent=fmt(cartTotal());
   $('slist').innerHTML=cart.map((it,k)=>({it,k})).reverse().map(({it,k})=>`<div class="it${it.c&&it.c===hotCode?' hot'+(hotRep?' r':''):''}">
     <span class="q">×${it.q}</span>
     <div style="flex:1"><b>${fmt(it.p)}</b><br>${it.c?esc(it.c)+(it.n&&it.n!==it.c?' · '+esc(it.n):''):'Precio manual'}</div>
