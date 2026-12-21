@@ -406,10 +406,23 @@ async function nextCam(){
   camIdx=(camIdx+1)%cams.length;try{await startCam();toast('Cámara '+(camIdx+1)+' de '+cams.length)}catch(e){toast('No se pudo cambiar')}
 }
 let detector=null,stream=null,scanning=false;
+/* lector: el de Chrome Android si existe; si no (iPhone, etc.) el lector ZXing incluido */
+function loadScript(src){return new Promise((ok,ko)=>{const t=document.createElement('script');t.src=src;t.onload=ok;t.onerror=ko;document.head.appendChild(t)})}
+let detLoading=null;
+function getDetector(){
+  if(detector)return Promise.resolve(detector);
+  if(!detLoading)detLoading=(async()=>{
+    if('BarcodeDetector' in window){try{const f=await BarcodeDetector.getSupportedFormats();if(f&&f.length){detector=new BarcodeDetector();return detector}}catch(e){}}
+    if(!window.BarcodeDetectionAPI)await loadScript('zx/barcode-detector.js');
+    BarcodeDetectionAPI.prepareZXingModule({overrides:{locateFile:(p,pre)=>p.endsWith('.wasm')?new URL('zx/zxing_reader.wasm',location.href).href:pre+p},fireImmediately:true});
+    detector=new BarcodeDetectionAPI.BarcodeDetector({formats:['code_128','code_39','code_93','codabar','ean_13','ean_8','itf','upc_a','upc_e']});
+    return detector;
+  })().catch(e=>{detLoading=null;throw e});
+  return detLoading;
+}
 async function openScan(){
-  if(!('BarcodeDetector' in window)){toast('Este navegador no lee códigos. Usa Chrome.');askCode();return}
-  if(!detector){try{detector=new BarcodeDetector()}catch(e){askCode();return}}
   if(!(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia)){$('photo').click();return}
+  getDetector().catch(()=>toast('No se pudo cargar el lector (necesita internet la primera vez)'));
   $('scanOv').classList.add('show');hotCode=null;renderScanList();banner('Pon la etiqueta dentro del cuadro y toca Escanear');
   history.pushState({scan:1},'');
   try{
@@ -434,6 +447,7 @@ let busy=false;
 async function shoot(){
   if(busy||!stream)return;busy=true;$('shutter').disabled=true;banner('📸 …');
   try{
+    await getDetector();
     let code=null;
     for(let t=0;t<3&&!code;t++){            // 3 cuadros seguidos, cada uno completo y el centro ampliado
       if(t)await wait(90);
@@ -462,7 +476,7 @@ window.addEventListener('popstate',e=>{
 });
 $('photo').addEventListener('change',async e=>{
   const f=e.target.files[0];e.target.value='';if(!f)return;
-  try{const r=await detector.detect(await createImageBitmap(f));if(r.length)gotCode(r[0].rawValue);else{toast('No se encontró código');askCode()}}catch(err){askCode()}
+  try{await getDetector();const r=await detector.detect(await createImageBitmap(f));if(r.length)gotCode(r[0].rawValue);else{toast('No se encontró código');askCode()}}catch(err){askCode()}
 });
 $('askIn').addEventListener('keydown',e=>{if(e.key==='Enter')askDone(true)});
 
