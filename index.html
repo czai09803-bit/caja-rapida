@@ -81,7 +81,13 @@ label:first-child{margin-top:0}
 .frame{position:relative;background:#000;height:42vh;flex:none}
 #video{width:100%;height:100%;object-fit:cover;display:block}
 .camsw{position:absolute;right:8px;bottom:8px;z-index:2;background:rgba(0,0,0,.55);color:#fff;border:0;border-radius:8px;padding:8px 10px;font-size:13px}
-.frame:after{content:"";position:absolute;left:8%;right:8%;top:50%;height:2px;background:#ff5252;box-shadow:0 0 8px #ff5252}
+.frame:after{content:"";position:absolute;left:20%;right:20%;top:30%;bottom:30%;border:3px solid #ff5252;border-radius:10px;box-shadow:0 0 0 2000px rgba(0,0,0,.25)}
+.shutter{margin:10px 12px;padding:18px;font-size:22px;font-weight:bold;border:0;border-radius:14px;background:#2e7d32;color:#fff}
+.shutter:disabled{background:#8a96a3}
+.pick{display:block;width:100%;text-align:left;padding:12px;margin-top:8px;border:2px solid #cfd8e3;border-radius:10px;background:#f7f9fb;font-size:15px;color:#5a6675}
+.pick b{font-size:18px;color:#1b2430}
+.pick.best{border-color:#2e7d32;background:#e8f5e9}
+#sugg .pick{margin-top:6px;padding:10px}
 .banner{padding:12px;font-size:17px;font-weight:bold;text-align:center;background:#cfd8e3;color:#1b2430;display:flex;align-items:center;justify-content:center;gap:10px;min-height:56px}
 .banner.ok{background:#2e7d32;color:#fff}
 .banner.rep{background:#ff8f00;color:#fff}
@@ -191,15 +197,27 @@ label:first-child{margin-top:0}
     <button onclick="closeScan()">✕ Terminar</button>
   </div>
   <div class="frame"><video id="video" playsinline muted></video><button class="camsw" id="torchBtn" style="right:auto;left:8px;font-size:15px;padding:10px 14px" onclick="toggleTorch()">🔦 Luz</button><button class="camsw" onclick="nextCam()">🔄 Cámara</button><button class="camsw hide" id="zoomBtn" style="top:8px;bottom:auto;font-size:15px;padding:10px 14px" onclick="nextZoom()">🔍 1x</button></div>
-  <div class="banner" id="banner">Apunta al código de barras</div>
+  <div class="banner" id="banner">Pon la etiqueta dentro del cuadro y toca Escanear</div>
+  <button class="shutter" id="shutter" onclick="shoot()">📸 Escanear</button>
   <div class="slist" id="slist"></div>
   <input type="file" id="photo" accept="image/*" capture="environment" style="display:none">
 </div>
 
-<div class="ov" id="codeOv">
+<div class="ov" id="pickOv">
+  <div class="modal">
+    <h3 id="pickTitle">¿Es este producto?</h3>
+    <p id="pickSub" style="margin:0 0 4px;color:#5a6675;font-size:14px"></p>
+    <div id="pickList"></div>
+    <div class="mbtns"><button style="background:#eef1f4;color:#1b2430" onclick="pickDone(null)">Ninguno</button></div>
+  </div>
+</div>
+
+<div class="ov" id="codeOv" style="align-items:flex-start;padding-top:40px">
   <div class="modal">
     <h3>Código del producto</h3>
-    <input class="money" id="codeIn" inputmode="numeric" placeholder="Código" autocomplete="off">
+    <p style="margin:0 0 8px;color:#5a6675;font-size:14px">Escribe el código o solo los últimos números</p>
+    <input class="money" id="codeIn" inputmode="numeric" placeholder="Ej. 674" autocomplete="off">
+    <div id="sugg"></div>
     <div class="mbtns">
       <button style="background:#eef1f4;color:#1b2430" onclick="codeDone(false)">Cancelar</button>
       <button style="background:#1f4e78;color:#fff" onclick="codeDone(true)">OK</button>
@@ -327,9 +345,18 @@ function gotCode(code,then){
     if(then)then();return true}
   beep(true);askPrice(code,then);return false;
 }
-function askCode(){$('codeIn').value='';$('codeOv').classList.add('show');setTimeout(()=>$('codeIn').focus(),100)}
+function askCode(){$('codeIn').value='';$('sugg').innerHTML='';$('codeOv').classList.add('show');setTimeout(()=>$('codeIn').focus(),100)}
 function codeDone(ok){$('codeOv').classList.remove('show');if(ok)gotCode($('codeIn').value)}
 $('codeIn').addEventListener('keydown',e=>{if(e.key==='Enter')codeDone(true)});
+$('codeIn').addEventListener('input',()=>{
+  const q=$('codeIn').value.trim();if(q.length<2){$('sugg').innerHTML='';return}
+  const ks=Object.keys(prod),end=ks.filter(k=>k.endsWith(q)),inc=q.length>=3?ks.filter(k=>!k.endsWith(q)&&k.includes(q)):[];
+  const list=end.concat(inc).slice(0,8);
+  $('sugg').innerHTML=list.map(k=>`<button class="pick" onclick="pickCode('${esc(k)}')"><b>${esc(k)}</b> · ${fmt(prod[k].p)}${prod[k].n&&prod[k].n!==k?'<br>'+esc(prod[k].n):''}</button>`).join('')
+    +(end.length+inc.length>8?'<p style="font-size:13px;color:#8a96a3">Escribe más números para ver menos resultados</p>':'')
+    +(!list.length?'<p style="font-size:13px;color:#8a96a3">No hay productos con esos números</p>':'');
+});
+function pickCode(k){$('codeOv').classList.remove('show');$('sugg').innerHTML='';gotCode(k)}
 
 /* pistola lectora (teclado): números rápidos + Enter */
 let kbuf='',klast=0;
@@ -355,7 +382,7 @@ async function setTorch(on){
 async function toggleTorch(){if(!(await setTorch(!torchOn)))toast('Esta cámara no tiene linterna. Prueba 🔄 Cámara')}
 async function startCam(){
   if(stream){stream.getTracks().forEach(t=>t.stop());stream=null}
-  const v={width:{ideal:1280},height:{ideal:720}};
+  const v={width:{ideal:1920},height:{ideal:1080}};
   if(camIdx>=0&&cams[camIdx])v.deviceId={exact:cams[camIdx]};else v.facingMode='environment';
   stream=await navigator.mediaDevices.getUserMedia({video:v});
   const tr=stream.getVideoTracks()[0];
@@ -375,31 +402,108 @@ async function nextCam(){
   if(cams.length<2){toast('Solo hay una cámara');return}
   camIdx=(camIdx+1)%cams.length;try{await startCam();toast('Cámara '+(camIdx+1)+' de '+cams.length)}catch(e){toast('No se pudo cambiar')}
 }
-let detector=null,stream=null,scanning=false,paused=false,lastCode='',lastSeen=0;
+let detector=null,stream=null,scanning=false;
 async function openScan(){
   if(!('BarcodeDetector' in window)){toast('Este navegador no lee códigos. Usa Chrome.');askCode();return}
   if(!detector){try{detector=new BarcodeDetector()}catch(e){askCode();return}}
   if(!(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia)){$('photo').click();return}
-  $('scanOv').classList.add('show');hotCode=null;renderScanList();banner('Apunta al código de barras');lastCode='';
+  $('scanOv').classList.add('show');hotCode=null;renderScanList();banner('Pon la etiqueta dentro del cuadro y toca Escanear');
   history.pushState({scan:1},'');
   try{
-    await startCam();scanning=true;loop();
+    await startCam();scanning=true;
+    if(Object.keys(prod).length)getOcr().catch(()=>{});   // precargar el lector de números
   }catch(e){closeScan();toast('No se pudo abrir la cámara');askCode()}
 }
-async function loop(){
-  if(!scanning)return;
-  if(!paused){try{
-    const r=await detector.detect($('video')),now=Date.now();
-    if(r.length){const code=r[0].rawValue.trim();
-      // el mismo código solo cuenta otra vez si salió de la cámara por más de 1.2 s
-      if(code!==lastCode||now-lastSeen>1200){lastCode=code;paused=true;gotCode(code,()=>{paused=false;lastSeen=Date.now()})}
-      lastSeen=now;
-    }
+/* ---- foto + código de barras + OCR ---- */
+let ocrWorker=null,ocrLoading=null;
+function loadScript(src){return new Promise((ok,ko)=>{const t=document.createElement('script');t.src=src;t.onload=ok;t.onerror=ko;document.head.appendChild(t)})}
+function getOcr(){
+  if(ocrWorker)return Promise.resolve(ocrWorker);
+  if(!ocrLoading)ocrLoading=(async()=>{
+    if(!window.Tesseract)await loadScript('ocr/tesseract.min.js');
+    const w=await Tesseract.createWorker('eng',1,{workerPath:'ocr/worker.min.js',corePath:'ocr/',langPath:'ocr',gzip:true,workerBlobURL:false});
+    ocrWorker=w;return w;
+  })().catch(e=>{ocrLoading=null;throw e});
+  return ocrLoading;
+}
+async function grabPhoto(){
+  const tr=stream&&stream.getVideoTracks()[0];
+  if(tr&&window.ImageCapture){try{
+    const ic=new ImageCapture(tr);
+    const blob=await Promise.race([ic.takePhoto(),new Promise((_,ko)=>setTimeout(()=>ko('t'),3500))]);
+    const bmp=await createImageBitmap(blob);if(torchOn)setTorch(true);return bmp;
   }catch(e){}}
-  setTimeout(loop,120);
+  const v=$('video'),c=document.createElement('canvas');c.width=v.videoWidth;c.height=v.videoHeight;c.getContext('2d').drawImage(v,0,0);
+  return await createImageBitmap(c);
+}
+function prep(src,W,fx,fy){ // recorte del centro, gris, contraste y escala
+  const sw=src.width*fx,sh=src.height*fy,sx=(src.width-sw)/2,sy=(src.height-sh)/2,H=Math.round(sh*W/sw);
+  const c=document.createElement('canvas');c.width=W;c.height=H;const g=c.getContext('2d');
+  g.drawImage(src,sx,sy,sw,sh,0,0,W,H);
+  const im=g.getImageData(0,0,W,H),d=im.data,hist=new Array(256).fill(0),n=W*H;
+  for(let i=0;i<d.length;i+=4){const y=(d[i]*299+d[i+1]*587+d[i+2]*114)/1000|0;d[i]=y;hist[y]++}
+  let lo=0,hi=255,acc=0;while(lo<255&&(acc+=hist[lo])<n*.02)lo++;acc=0;while(hi>0&&(acc+=hist[hi])<n*.02)hi--;
+  const k=255/Math.max(1,hi-lo);
+  for(let i=0;i<d.length;i+=4){const y=Math.max(0,Math.min(255,(d[i]-lo)*k));d[i]=d[i+1]=d[i+2]=y}
+  g.putImageData(im,0,0);return c;
+}
+function candidates(text,out){ // números leídos -> códigos de la lista (puntaje acumulado)
+  const runs=(text.match(/\d{4,}/g)||[]),ks=Object.keys(prod);out=out||new Map();
+  const add=(k,v)=>out.set(k,(out.get(k)||0)+v+(k.length===7?.5:0));
+  runs.forEach(r=>{
+    if(r.length>=5&&prod[r])add(r,10);
+    for(let i=1;i<=r.length-5;i++){const sub=r.slice(i);if(prod[sub])add(sub,6)}
+    ks.forEach(k=>{
+      if(k===r)return;
+      if(r.length>=5&&k.length===r.length){let d=0;for(let i=0;i<k.length&&d<2;i++)if(k[i]!==r[i])d++;if(d===1)add(k,3)}
+      else if(k.length>r.length){
+        if(k.endsWith(r))add(k,2);
+        else if(r.length>=5){const t=k.slice(-r.length);let d=0;for(let i=0;i<r.length&&d<2;i++)if(t[i]!==r[i])d++;if(d===1)add(k,1)}
+      }
+    });
+  });
+  return out;
+}
+function topCands(out){const e=[...out.entries()].sort((a,b)=>b[1]-a[1]);if(e.length&&e[0][1]>=10)return e.filter(x=>x[1]>=10).slice(0,3).map(x=>x[0]);return e.slice(0,6).map(x=>x[0])}
+let pickCb=null;
+function askPick(list,cb){
+  pickCb=cb;$('pickTitle').textContent=list.length>1?'¿Cuál es?':'¿Es este producto?';
+  $('pickSub').textContent='Leído por los números de la etiqueta. Revisa antes de agregar.';
+  $('pickList').innerHTML=list.map((k,i)=>`<button class="pick${i===0?' best':''}" onclick="pickDone('${esc(k)}')"><b>${esc(k)}</b> · <b>${fmt(prod[k].p)}</b>${prod[k].n&&prod[k].n!==k?'<br>'+esc(prod[k].n):''}${i===0?'<br>✓ Agregar':''}</button>`).join('');
+  $('pickOv').classList.add('show');
+}
+function pickDone(k){$('pickOv').classList.remove('show');const cb=pickCb;pickCb=null;if(cb)cb(k)}
+let busy=false;
+async function shoot(){
+  if(busy||!stream)return;busy=true;$('shutter').disabled=true;
+  try{
+    banner('📸 Leyendo…');
+    const img=await grabPhoto();
+    let code=null;   // 1) código de barras: foto completa y luego el centro ampliado
+    for(const src of [img,prep(img,1600,.6,.4)]){
+      try{const r=await detector.detect(src);if(r.length){code=r[0].rawValue.trim();break}}catch(e){}
+    }
+    if(code){gotCode(code);return}
+    // 2) OCR de los números
+    if(!Object.keys(prod).length){banner('No se leyó. Importa la lista de productos para usar los números','rep');beep(true);return}
+    banner('🔎 Leyendo los números…');
+    let w;try{w=await getOcr()}catch(e){banner('No se pudo cargar el lector de números (necesita internet la primera vez)','rep');beep(true);return}
+    const acc=new Map();
+    for(const [W,wl] of [[1200,'0123456789'],[800,'0123456789'],[2000,'0123456789'],[1200,'']]){
+      await w.setParameters({tessedit_char_whitelist:wl,tessedit_pageseg_mode:'11'});
+      const r=await w.recognize(prep(img,W,.6,.4));
+      candidates(r.data.text,acc);
+      if([...acc.values()].some(v=>v>=10))break;   // lectura exacta: no hace falta seguir
+    }
+    const list=topCands(acc);
+    if(!list.length){banner('No se pudo leer. Acércate un poco y vuelve a tocar, o usa ⌨️ Código','rep');beep(true);return}
+    beep();
+    askPick(list,k=>{if(k)gotCode(k);else banner('Vuelve a intentar o usa ⌨️ Código')});
+  }catch(e){banner('Error al leer, vuelve a intentar','rep')}
+  finally{busy=false;$('shutter').disabled=false}
 }
 function closeScan(fromBack){
-  scanning=false;paused=false;if(stream){stream.getTracks().forEach(t=>t.stop());stream=null}
+  scanning=false;$('pickOv').classList.remove('show');if(stream){stream.getTracks().forEach(t=>t.stop());stream=null}
   if($('scanOv').classList.contains('show')){$('scanOv').classList.remove('show');if(!fromBack&&history.state&&history.state.scan)history.back()}
 }
 /* botón atrás del teléfono: cierra ventanas en vez de salir de la página */
@@ -408,8 +512,9 @@ history.replaceState({base:1},'');
 let guarded=false;
 document.addEventListener('pointerdown',()=>{if(!guarded){history.pushState({guard:1},'');guarded=true}},true);
 window.addEventListener('popstate',e=>{
+  if($('pickOv').classList.contains('show')){pickDone(null);if($('scanOv').classList.contains('show'))history.pushState({scan:1},'');return}
   if($('scanOv').classList.contains('show')){closeScan(true);return}
-  let closed=false;['askOv','codeOv'].forEach(id=>{if($(id).classList.contains('show')){$(id).classList.remove('show');closed=true}});
+  let closed=false;['askOv','codeOv','pickOv'].forEach(id=>{if($(id).classList.contains('show')){$(id).classList.remove('show');closed=true}});
   if(!$('pRes').classList.contains('hide')){show('caja');closed=true}
   if(e.state&&e.state.base){guarded=false;if(!closed)toast('Atrás otra vez para salir')}
 });
