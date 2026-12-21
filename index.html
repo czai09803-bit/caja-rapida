@@ -70,6 +70,16 @@ label:first-child{margin-top:0}
 .mbtns{display:flex;gap:10px;margin-top:12px}
 .mbtns button{flex:1;padding:14px;font-size:17px;border-radius:12px;border:0;font-weight:bold}
 .hide{display:none!important}
+.btnrow{display:flex;gap:8px;margin-top:8px}
+.btnrow button{flex:1;padding:12px;font-size:15px;border-radius:10px;border:1px solid #cfd8e3;background:#f7f9fb}
+.scan{background:#2e7d32!important;color:#fff;border:0!important;font-weight:bold}
+.sov{position:fixed;inset:0;background:#000;z-index:25;display:none;flex-direction:column;align-items:center;justify-content:center;color:#fff;padding:14px}
+.sov.show{display:flex}
+#video{width:100%;max-width:480px;border-radius:12px;background:#111}
+.frame{position:relative;width:100%;max-width:480px}
+.frame:after{content:"";position:absolute;left:8%;right:8%;top:50%;height:2px;background:#ff5252;box-shadow:0 0 8px #ff5252}
+.scanInfo{margin:12px 0;font-size:17px;text-align:center;min-height:60px}
+.scanInfo b{font-size:26px;display:block}
 </style>
 </head>
 <body>
@@ -85,6 +95,10 @@ label:first-child{margin-top:0}
 <main id="pCaja">
   <div class="card cart">
     <button class="addbtn" onclick="askPrice()">+ Agregar precio</button>
+    <div class="btnrow">
+      <button class="scan" onclick="openScan()">📷 Escanear</button>
+      <button onclick="askCode()">⌨️ Código</button>
+    </div>
     <div id="cart"></div>
   </div>
 
@@ -146,14 +160,40 @@ label:first-child{margin-top:0}
     <button onclick="copySummary()">Copiar resumen</button>
     <button onclick="exportCSV()">Descargar Excel (CSV)</button>
   </div>
+  <div class="card" style="margin-top:12px">
+    <b>Productos</b>
+    <p style="font-size:14px;color:#5a6675;margin:6px 0 10px">Códigos cargados en este teléfono: <b id="pCount">0</b></p>
+    <div class="btnrow">
+      <button onclick="$('csvIn').click()">Importar lista (CSV)</button>
+    </div>
+    <input type="file" id="csvIn" accept=".csv,text/csv,text/plain" style="display:none">
+  </div>
   <button class="save" style="background:#ff8f00" onclick="show('caja')">Volver a la caja</button>
 </main>
 
 <div class="toast" id="toast"></div>
 
+<div class="sov" id="scanOv">
+  <div class="frame"><video id="video" playsinline muted></video></div>
+  <div class="scanInfo" id="scanInfo">Apunta al código de barras</div>
+  <button class="save" style="max-width:480px;background:#ff8f00" onclick="closeScan()">Listo</button>
+  <input type="file" id="photo" accept="image/*" capture="environment" style="display:none">
+</div>
+
+<div class="ov" id="codeOv">
+  <div class="modal">
+    <h3>Código del producto</h3>
+    <input class="money" id="codeIn" inputmode="numeric" placeholder="Código" autocomplete="off">
+    <div class="mbtns">
+      <button style="background:#eef1f4;color:#1b2430" onclick="codeDone(false)">Cancelar</button>
+      <button style="background:#1f4e78;color:#fff" onclick="codeDone(true)">OK</button>
+    </div>
+  </div>
+</div>
+
 <div class="ov" id="askOv">
   <div class="modal">
-    <h3>Precio del producto</h3>
+    <h3 id="askTitle">Precio del producto</h3>
     <input class="money" id="askIn" inputmode="decimal" placeholder="0.00" autocomplete="off">
     <div class="mbtns">
       <button style="background:#eef1f4;color:#1b2430" onclick="askDone(false)">Cancelar</button>
@@ -189,7 +229,7 @@ function show(p){
 function cartTotal(){return cart.reduce((t,i)=>t+i.p*i.q,0)}
 function renderCart(){
   $('cart').innerHTML=cart.map((it,k)=>`<div class="it">
-    <div class="c"><b>${fmt(it.p)}</b> × ${it.q}<br>Producto ${k+1}</div>
+    <div class="c"><b>${fmt(it.p)}</b> × ${it.q}<br>${it.c?esc(it.c)+(it.n&&it.n!==it.c?' · '+esc(it.n):''):'Precio manual'}</div>
     <button onclick="qty(${k},-1)">−</button><button onclick="qty(${k},1)">+</button>
     <button class="x" onclick="rmItem(${k})">✕</button></div>`).join('');
   if(cart.length){$('amt').value=cartTotal().toFixed(2)}
@@ -197,12 +237,95 @@ function renderCart(){
 }
 function qty(k,d){cart[k].q+=d;if(cart[k].q<=0)cart.splice(k,1);if(!cart.length)$('amt').value='';renderCart()}
 function rmItem(k){cart.splice(k,1);if(!cart.length)$('amt').value='';renderCart()}
-function askPrice(){$('askIn').value='';$('askOv').classList.add('show');setTimeout(()=>$('askIn').focus(),100)}
-function askDone(ok){
-  $('askOv').classList.remove('show');if(!ok)return;
-  const n=num($('askIn').value);if(isNaN(n)||n<=0){toast('Precio no válido');return}
-  cart.push({p:n,q:1});renderCart();toast('+ '+fmt(n));
+let askCode_=null,askThen=null;
+function askPrice(code,then){
+  askCode_=code||null;askThen=then||null;
+  $('askTitle').textContent=code?'Precio de '+code+' (no está en la lista)':'Precio del producto';
+  $('askIn').value='';$('askOv').classList.add('show');setTimeout(()=>$('askIn').focus(),100);
 }
+function askDone(ok){
+  $('askOv').classList.remove('show');const then=askThen;askThen=null;
+  if(ok){const n=num($('askIn').value);
+    if(isNaN(n)||n<=0)toast('Precio no válido');
+    else{addItem(askCode_,n,askCode_&&prod[askCode_]?prod[askCode_].n:'');toast('+ '+fmt(n))}}
+  if(then)then();
+}
+function addItem(code,price,name){
+  const f=code&&cart.find(i=>i.c===code&&i.p===price);
+  if(f)f.q++;else cart.push({c:code||null,n:name||'',p:price,q:1});
+  renderCart();
+}
+
+/* ---- productos ---- */
+const PKEY='caja_productos_v1';
+let prod={};try{prod=JSON.parse(localStorage.getItem(PKEY))||{}}catch(e){prod={}}
+function pCount(){$('pCount').textContent=Object.keys(prod).length}
+$('csvIn').addEventListener('change',e=>{
+  const f=e.target.files[0];e.target.value='';if(!f)return;
+  const rd=new FileReader();rd.onload=()=>{
+    const np={};let n=0;
+    rd.result.replace(/^\ufeff/,'').split(/\r?\n/).forEach(l=>{
+      const c=l.split(/[,;\t]/).map(x=>x.replace(/"/g,'').trim());if(c.length<2||!c[0])return;
+      const pr=num((c.length>=3?c[2]:c[1]).replace(/S\/\s*/i,''));if(isNaN(pr))return;
+      np[c[0]]={n:c.length>=3?c[1]:'',p:pr};n++;
+    });
+    if(!n){toast('No se encontraron productos');return}
+    prod=np;try{localStorage.setItem(PKEY,JSON.stringify(prod))}catch(err){toast('No se pudo guardar la lista');return}
+    pCount();toast(n+' productos importados');
+  };rd.readAsText(f);
+});
+
+/* ---- código ---- */
+function beep(){try{const a=new (window.AudioContext||window.webkitAudioContext)(),o=a.createOscillator(),g=a.createGain();o.frequency.value=1500;o.connect(g);g.connect(a.destination);g.gain.value=.15;o.start();o.stop(a.currentTime+.12);setTimeout(()=>a.close(),300)}catch(e){}if(navigator.vibrate)navigator.vibrate(80)}
+function gotCode(code,then){
+  code=String(code).trim();if(!code){if(then)then();return}
+  const p=prod[code];beep();
+  if(p&&p.p>0){addItem(code,p.p,p.n);toast('+ '+fmt(p.p)+'  '+code);if(then)then();return true}
+  askPrice(code,then);return false;
+}
+function askCode(){$('codeIn').value='';$('codeOv').classList.add('show');setTimeout(()=>$('codeIn').focus(),100)}
+function codeDone(ok){$('codeOv').classList.remove('show');if(ok)gotCode($('codeIn').value)}
+$('codeIn').addEventListener('keydown',e=>{if(e.key==='Enter')codeDone(true)});
+
+/* pistola lectora (teclado): números rápidos + Enter */
+let kbuf='',klast=0;
+document.addEventListener('keydown',e=>{
+  const t=document.activeElement;if(t&&(t.tagName==='INPUT'||t.tagName==='TEXTAREA'))return;
+  const now=Date.now();if(now-klast>80)kbuf='';klast=now;
+  if(e.key==='Enter'){if(kbuf.length>=4){gotCode(kbuf);e.preventDefault()}kbuf='';return}
+  if(e.key.length===1)kbuf+=e.key;
+});
+
+/* cámara */
+let detector=null,stream=null,scanning=false,paused=false,lastCode='',lastTime=0;
+async function openScan(){
+  if(!('BarcodeDetector' in window)){toast('Este navegador no lee códigos. Usa Chrome.');askCode();return}
+  if(!detector){try{detector=new BarcodeDetector()}catch(e){askCode();return}}
+  if(!(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia)){$('photo').click();return}
+  $('scanOv').classList.add('show');$('scanInfo').textContent='Apunta al código de barras';
+  try{
+    stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment',width:{ideal:1280}}});
+    const v=$('video');v.srcObject=stream;await v.play();scanning=true;loop();
+  }catch(e){closeScan();toast('No se pudo abrir la cámara');askCode()}
+}
+async function loop(){
+  if(!scanning)return;
+  if(!paused){try{
+    const r=await detector.detect($('video'));
+    if(r.length){const code=r[0].rawValue.trim(),now=Date.now();
+      if(code!==lastCode||now-lastTime>1500){lastCode=code;lastTime=now;paused=true;
+        gotCode(code,()=>{paused=false;lastTime=Date.now();info(code)});
+        if(prod[code]&&prod[code].p>0){info(code);setTimeout(()=>{paused=false},700)}
+      }}
+  }catch(e){}}
+  setTimeout(loop,120);
+}
+function info(code){const p=prod[code];$('scanInfo').innerHTML=(p?esc(code)+' · '+fmt(p.p):'')+'<b>Total: '+fmt(cartTotal())+'</b>'}
+function closeScan(){scanning=false;paused=false;if(stream){stream.getTracks().forEach(t=>t.stop());stream=null}$('scanOv').classList.remove('show')}
+$('photo').addEventListener('change',async e=>{
+  const f=e.target.files[0];e.target.value='';if(!f)return;
+  try{const r=await detector.detect(await createImageBitmap(f));if(r.length)gotCode(r[0].rawValue);else{toast('No se encontró código');askCode()}}catch(err){askCode()}
+});
 $('askIn').addEventListener('keydown',e=>{if(e.key==='Enter')askDone(true)});
 
 /* ---- pago ---- */
@@ -244,7 +367,7 @@ function save(){
     v=r2(r-ef);
   }
   const d=today();
-  (data[d]=data[d]||[]).push({t:new Date().toTimeString().slice(0,5),a,p:pay,ef,ba,r,v,n:$('note').value.trim(),it:cart.length?cart.map(i=>[null,i.p,i.q]):undefined});
+  (data[d]=data[d]||[]).push({t:new Date().toTimeString().slice(0,5),a,p:pay,ef,ba,r,v,n:$('note').value.trim(),it:cart.length?cart.map(i=>[i.c,i.p,i.q]):undefined});
   store();cart=[];$('amt').value='';$('rec').value='';$('bank').value='';$('note').value='';renderCart();setPay('Efectivo');
   toast(v!=null?'Guardado · Vuelto '+fmt(v):'Guardado');
 }
@@ -284,7 +407,7 @@ function exportCSV(){
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));a.download='Ventas '+$('day').value+'.csv';a.click();
 }
 $('day').addEventListener('change',render);
-renderCart();
+renderCart();pCount();
 if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js');
 try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
 </script>
