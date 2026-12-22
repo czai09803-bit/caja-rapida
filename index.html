@@ -70,6 +70,22 @@ label:first-child{margin-top:0}
 .mbtns{display:flex;gap:10px;margin-top:12px}
 .mbtns button{flex:1;padding:14px;font-size:17px;border-radius:12px;border:0;font-weight:bold}
 .hide{display:none!important}
+.cz .r{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:7px 0;font-size:15px;color:#5a6675}
+.cz .r b{color:#1b2430;font-size:17px}
+.cz .r.big{border-top:2px solid #1b2430;margin-top:4px;padding-top:10px}.cz .r.big b{font-size:22px}
+.cz input.m{width:130px;font-size:18px;font-weight:bold;text-align:right;padding:8px;border:2px solid #cfd8e3;border-radius:8px}
+.cz input.m:disabled{background:#f2f4f7;color:#1b2430;border-color:#eef1f4}
+.cz .sal{display:flex;gap:6px;align-items:center;font-size:14px;padding:4px 0 4px 12px;color:#5a6675}
+.cz .sal span{flex:1}.cz .sal button{border:0;background:none;color:#c62828;font-size:18px}
+.cz .lnk{border:0;background:none;color:#1f4e78;font-size:14px;padding:4px 0;font-weight:bold}
+.cz .diff{padding:10px 12px;border-radius:10px;font-weight:bold;font-size:16px;text-align:center;margin:6px 0}
+.cz .diff.ok{background:#e8f5e9;color:#2e7d32}.cz .diff.bad{background:#fdecea;color:#c62828}
+.cz .badge{font-size:12px;font-weight:bold;padding:4px 8px;border-radius:6px;background:#fff3e0;color:#e65100}
+.cz .badge.done{background:#e8f5e9;color:#2e7d32}
+.bills{display:grid;grid-template-columns:1fr 1fr;gap:6px 12px;background:#f7f9fb;border-radius:10px;padding:10px;margin:6px 0}
+.bills label{display:flex;align-items:center;justify-content:space-between;margin:0;font-size:14px;color:#1b2430}
+.bills input{width:64px;font-size:16px;padding:6px;border:1px solid #cfd8e3;border-radius:6px;text-align:center}
+.hist{font-size:13px;color:#5a6675;border-top:1px solid #eef1f4;padding:8px 0}.hist b{color:#1b2430}
 .otabs{display:flex;gap:6px;overflow-x:auto;padding:2px 0 10px;-webkit-overflow-scrolling:touch}
 .otab{flex:none;border:2px solid #cfd8e3;background:#fff;border-radius:12px;padding:8px 12px;text-align:left;font-size:13px;color:#5a6675;min-width:96px;max-width:170px}
 .otab span{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -185,6 +201,27 @@ label:first-child{margin-top:0}
       <div>Ventas<b id="tN">0</b></div>
     </div>
   </div>
+  <div class="card cz" id="cz">
+    <h2 style="font-size:16px;margin:0 0 8px;display:flex;justify-content:space-between;align-items:center"><span>Cierre de caja</span><span class="badge" id="czBadge">Abierto</span></h2>
+    <div class="r"><span>Fondo inicial<br><small id="czFondoHint" style="font-size:12px"></small></span><input class="m" id="czFondo" inputmode="decimal" placeholder="0.00"></div>
+    <div class="r"><span>+ Ventas en efectivo</span><b id="czEf">S/ 0.00</b></div>
+    <div class="r"><span>− Salidas de caja</span><b id="czSalT">S/ 0.00</b></div>
+    <div id="czSal"></div>
+    <button class="lnk" id="czSalAdd" onclick="addSalida()">+ Agregar salida (gasto, pago…)</button>
+    <div class="r big"><span>= Efectivo esperado</span><b id="czEsp">S/ 0.00</b></div>
+    <div class="r"><span>Banco (no está en la caja)</span><b id="czBa">S/ 0.00</b></div>
+    <div class="r" style="margin-top:8px"><span>Efectivo contado<br><button class="lnk" id="czBillBtn" onclick="$('bills').classList.toggle('hide')">🧮 Contar billetes</button></span><input class="m" id="czCont" inputmode="decimal" placeholder="0.00"></div>
+    <div class="bills hide" id="bills"></div>
+    <div class="diff hide" id="czDiff"></div>
+    <div class="r"><span>Llevar a casa</span><input class="m" id="czRet" inputmode="decimal" placeholder="0.00"></div>
+    <div class="r"><span>Queda en caja<br><small style="font-size:12px">(fondo de mañana)</small></span><input class="m" id="czQueda" inputmode="decimal" placeholder="0.00"></div>
+    <div class="tools" style="margin-top:12px">
+      <button onclick="copyCierre()">Copiar cierre</button>
+      <button id="czBtn" style="background:#1f4e78;color:#fff;border:0;font-weight:bold" onclick="cerrarCaja()">Cerrar caja</button>
+    </div>
+    <div id="czHist" style="margin-top:12px"></div>
+  </div>
+
   <div class="card list">
     <h2><span>Ventas</span><span id="cnt"></span></h2>
     <div id="list"></div>
@@ -614,6 +651,7 @@ function del(i){
   sales().splice(i,1);store();render();
 }
 function render(){
+  try{renderCierre()}catch(e){}
   const T=totals();$('tTotal').textContent=fmt(T.t);$('tEf').textContent=fmt(T.ef);$('tBa').textContent=fmt(T.ba);$('tN').textContent=T.n;$('cnt').textContent=T.n?T.n+' ventas':'';
   const L=sales(),cls={Efectivo:'ef',Banco:'ba',Mixto:'mx'};
   $('list').innerHTML=L.length?L.map((s,i)=>({s,i})).reverse().map(({s,i})=>{
@@ -639,6 +677,80 @@ function exportCSV(){
   const csv='\ufeff'+rows.map(r=>r.map(x=>'"'+String(x??'').replace(/"/g,'""')+'"').join(',')).join('\r\n');
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));a.download='Ventas '+$('day').value+'.csv';a.click();
 }
+
+/* ---- cierre de caja ---- */
+const ZKEY='caja_cierres_v1';
+let cz={};try{cz=JSON.parse(localStorage.getItem(ZKEY))||{}}catch(e){cz={}}
+const BILLS=[200,100,50,20,10,5,2,1,0.5,0.2,0.1];
+function czStore(){try{localStorage.setItem(ZKEY,JSON.stringify(cz))}catch(e){toast('¡No se pudo guardar!')}}
+function prevCierre(d){const ks=Object.keys(cz).filter(k=>k<d&&cz[k].closed).sort();return ks.length?ks[ks.length-1]:null}
+function czDay(){const d=$('day').value;if(!cz[d]){const p=prevCierre(d);cz[d]={fondo:p?cz[p].queda:'',fondoAuto:!!p,sal:[],cont:'',ret:'',queda:'',bills:{},closed:false}}return cz[d]}
+function czCalc(){
+  const z=czDay(),T=totals(),fondo=num(z.fondo)||0,salT=z.sal.reduce((a,x)=>a+x.m,0),esp=r2(fondo+T.ef-salT);
+  return{z,T,fondo,salT,esp};
+}
+function renderCierre(){
+  const d=$('day').value,{z,T,salT,esp}=czCalc(),p=prevCierre(d),dis=z.closed;
+  $('czBadge').textContent=dis?'Cerrado '+(z.at||''):'Abierto';$('czBadge').classList.toggle('done',dis);
+  $('czFondo').value=z.fondo;$('czFondoHint').textContent=z.fondoAuto&&p?'(quedó en caja el '+p+')':'';
+  $('czEf').textContent=fmt(T.ef);$('czBa').textContent=fmt(T.ba);$('czSalT').textContent=fmt(salT);$('czEsp').textContent=fmt(esp);
+  $('czSal').innerHTML=z.sal.map((x,i)=>`<div class="sal"><span>${esc(x.d||'Salida')}</span><b>${fmt(x.m)}</b>${dis?'':`<button onclick="delSalida(${i})">✕</button>`}</div>`).join('');
+  $('czCont').value=z.cont;$('czRet').value=z.ret;$('czQueda').value=z.queda;
+  ['czFondo','czCont','czRet','czQueda'].forEach(id=>$(id).disabled=dis);
+  $('czSalAdd').classList.toggle('hide',dis);$('czBillBtn').classList.toggle('hide',dis);if(dis)$('bills').classList.add('hide');
+  $('bills').innerHTML=BILLS.map(b=>`<label>${b>=10?'Billete':'Moneda'} ${b<1?b.toFixed(2):b}<input type="number" inputmode="numeric" min="0" data-b="${b}" value="${z.bills[b]||''}"></label>`).join('')
+    +'<div style="grid-column:1/3;text-align:right;font-weight:bold" id="billT"></div>';
+  $('bills').querySelectorAll('input').forEach(i=>i.addEventListener('input',billsChange));billsTotal();
+  const c=num(z.cont),df=$('czDiff');
+  if(isNaN(c)){df.classList.add('hide')}else{const dv=r2(c-esp);df.classList.remove('hide');
+    df.className='diff '+(Math.abs(dv)<0.005?'ok':'bad');df.textContent=Math.abs(dv)<0.005?'✓ Cuadra exacto':(dv>0?'Sobra ':'Falta ')+fmt(Math.abs(dv));}
+  $('czBtn').textContent=dis?'Reabrir':'Cerrar caja';
+  const ks=Object.keys(cz).filter(k=>cz[k].closed).sort().reverse().slice(0,10);
+  $('czHist').innerHTML=ks.length?'<b style="font-size:14px">Cierres anteriores</b>'+ks.map(k=>{const x=cz[k];const dv=r2((num(x.cont)||0)-(x.esp||0));
+    return `<div class="hist"><b>${k}</b> · Contado ${fmt(x.cont)} · A casa <b>${fmt(x.ret)}</b> · Quedó ${fmt(x.queda)}${Math.abs(dv)>=0.005?' · <span style="color:#c62828">'+(dv>0?'Sobró ':'Faltó ')+fmt(Math.abs(dv))+'</span>':''}</div>`}).join(''):'';
+}
+function billsTotal(){const z=czDay();const t=r2(BILLS.reduce((a,b)=>a+b*(parseInt(z.bills[b])||0),0));const e=$('billT');if(e)e.textContent='Total contado: '+fmt(t);return t}
+function billsChange(e){const z=czDay();z.bills[e.target.dataset.b]=e.target.value;const t=billsTotal();z.cont=t?t.toFixed(2):'';czSync('cont');czStore();renderCierreLight()}
+function renderCierreLight(){ // actualizar sin redibujar los billetes (para no perder el foco)
+  const {z,esp}=czCalc();$('czCont').value=z.cont;$('czRet').value=z.ret;$('czQueda').value=z.queda;
+  const c=num(z.cont),df=$('czDiff');
+  if(isNaN(c)){df.classList.add('hide')}else{const dv=r2(c-esp);df.classList.remove('hide');
+    df.className='diff '+(Math.abs(dv)<0.005?'ok':'bad');df.textContent=Math.abs(dv)<0.005?'✓ Cuadra exacto':(dv>0?'Sobra ':'Falta ')+fmt(Math.abs(dv));}
+}
+function czSync(from){ // llevar a casa + queda en caja = contado
+  const z=czDay(),c=num(z.cont);if(isNaN(c))return;
+  if(from==='queda'){const q=num(z.queda);if(!isNaN(q))z.ret=r2(c-q).toFixed(2)}
+  else{const rt=num(z.ret);if(!isNaN(rt))z.queda=r2(c-rt).toFixed(2);else if(from==='cont'){z.queda=c.toFixed(2)}}
+}
+$('czFondo').addEventListener('input',()=>{const z=czDay();z.fondo=$('czFondo').value;z.fondoAuto=false;czStore();const {esp}=czCalc();$('czEsp').textContent=fmt(esp);renderCierreLight()});
+$('czCont').addEventListener('input',()=>{const z=czDay();z.cont=$('czCont').value;czSync('cont');czStore();$('czRet').value=z.ret;$('czQueda').value=z.queda;renderCierreLight()});
+$('czRet').addEventListener('input',()=>{const z=czDay();z.ret=$('czRet').value;czSync('ret');czStore();$('czQueda').value=z.queda});
+$('czQueda').addEventListener('input',()=>{const z=czDay();z.queda=$('czQueda').value;czSync('queda');czStore();$('czRet').value=z.ret});
+function addSalida(){
+  const d=prompt('¿Para qué fue? (ej. delivery, almuerzo)','');if(d===null)return;
+  const m=num(prompt('Monto sacado de la caja:','')||'');if(isNaN(m)||m<=0){toast('Monto no válido');return}
+  czDay().sal.push({d:d.trim(),m});czStore();renderCierre();
+}
+function delSalida(i){const z=czDay(),x=z.sal[i];if(!confirm('¿Borrar la salida "'+(x.d||'Salida')+'" de '+fmt(x.m)+'?'))return;z.sal.splice(i,1);czStore();renderCierre()}
+function cerrarCaja(){
+  const z=czDay(),{esp}=czCalc();
+  if(z.closed){if(!confirm('¿Reabrir el cierre de '+$('day').value+' para corregirlo?'))return;z.closed=false;czStore();renderCierre();return}
+  const c=num(z.cont),q=num(z.queda),rt=num(z.ret);
+  if(isNaN(c)){toast('Pon el efectivo contado');$('czCont').focus();return}
+  if(isNaN(q)||isNaN(rt)){toast('Pon cuánto llevas o cuánto queda');return}
+  if(Math.abs(r2(rt+q-c))>=0.005){toast('Llevar + Queda debe ser igual al contado');return}
+  const dv=r2(c-esp);
+  if(!confirm('Cerrar caja '+$('day').value+'\nContado: '+fmt(c)+(Math.abs(dv)>=0.005?' ('+(dv>0?'sobra ':'falta ')+fmt(Math.abs(dv))+')':'')+'\nLlevar a casa: '+fmt(rt)+'\nQueda en caja: '+fmt(q)))return;
+  z.closed=true;z.esp=esp;z.at=new Date().toTimeString().slice(0,5);czStore();renderCierre();toast('Caja cerrada · '+fmt(q)+' queda para mañana');
+}
+function cierreText(){
+  const {z,T,fondo,salT,esp}=czCalc(),c=num(z.cont),dv=isNaN(c)?null:r2(c-esp);
+  return `Cierre de caja ${$('day').value}\nFondo inicial: ${fmt(fondo)}\nVentas efectivo: ${fmt(T.ef)}\n`+
+    (z.sal.length?z.sal.map(x=>`Salida ${x.d||''}: -${fmt(x.m)}`).join('\n')+'\n':'')+
+    `Efectivo esperado: ${fmt(esp)}\nEfectivo contado: ${isNaN(c)?'-':fmt(c)}${dv!=null&&Math.abs(dv)>=0.005?' ('+(dv>0?'sobra ':'falta ')+fmt(Math.abs(dv))+')':''}\n`+
+    `Llevar a casa: ${fmt(z.ret)}\nQueda en caja: ${fmt(z.queda)}\nBanco: ${fmt(T.ba)}\nTotal ventas: ${fmt(T.t)} (${T.n} ventas)`;
+}
+function copyCierre(){const t=cierreText();if(navigator.clipboard&&window.isSecureContext){navigator.clipboard.writeText(t).then(()=>toast('Cierre copiado'),()=>prompt('Copia el cierre:',t))}else prompt('Copia el cierre:',t)}
 $('day').addEventListener('change',render);
 loadOrder(cur);pCount();
 if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js');
