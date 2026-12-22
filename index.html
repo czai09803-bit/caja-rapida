@@ -209,12 +209,13 @@ label:first-child{margin-top:0}
     <div id="czSal"></div>
     <button class="lnk" id="czSalAdd" onclick="addSalida()">+ Agregar salida (gasto, pago…)</button>
     <div class="r big"><span>= Efectivo esperado</span><b id="czEsp">S/ 0.00</b></div>
-    <div class="r"><span>Banco (no está en la caja)</span><b id="czBa">S/ 0.00</b></div>
-    <div class="r" style="margin-top:8px"><span>Efectivo contado<br><button class="lnk" id="czBillBtn" onclick="$('bills').classList.toggle('hide')">🧮 Contar billetes</button></span><input class="m" id="czCont" inputmode="decimal" placeholder="0.00"></div>
+    <div class="r" style="margin-top:8px"><span>− Llevar a casa</span><input class="m" id="czRet" inputmode="decimal" placeholder="0.00"></div>
+    <div class="r big"><span>= Debe quedar en caja</span><b id="czDebe">S/ 0.00</b></div>
+    <div class="r" style="margin-top:8px"><span>Efectivo contado en caja<br><small style="font-size:12px">(después de sacar lo de casa)</small><br><button class="lnk" id="czBillBtn" onclick="$('bills').classList.toggle('hide')">🧮 Contar billetes</button></span><input class="m" id="czCont" inputmode="decimal" placeholder="0.00"></div>
     <div class="bills hide" id="bills"></div>
     <div class="diff hide" id="czDiff"></div>
-    <div class="r"><span>Llevar a casa</span><input class="m" id="czRet" inputmode="decimal" placeholder="0.00"></div>
-    <div class="r"><span>Queda en caja<br><small style="font-size:12px">(fondo de mañana)</small></span><input class="m" id="czQueda" inputmode="decimal" placeholder="0.00"></div>
+    <div class="r"><span>Fondo de mañana</span><b id="czQueda">S/ 0.00</b></div>
+    <div class="r" style="border-top:1px solid #eef1f4;margin-top:6px"><span>Banco (no está en la caja)</span><b id="czBa">S/ 0.00</b></div>
     <div class="tools" style="margin-top:12px">
       <button onclick="copyCierre()">Copiar cierre</button>
       <button id="czBtn" style="background:#1f4e78;color:#fff;border:0;font-weight:bold" onclick="cerrarCaja()">Cerrar caja</button>
@@ -689,43 +690,36 @@ function czCalc(){
   const z=czDay(),T=totals(),fondo=num(z.fondo)||0,salT=z.sal.reduce((a,x)=>a+x.m,0),esp=r2(fondo+T.ef-salT);
   return{z,T,fondo,salT,esp};
 }
+function czDiffPaint(){
+  const {z,esp}=czCalc(),rt=num(z.ret)||0,debe=r2(esp-rt),c=num(z.cont),df=$('czDiff');
+  $('czDebe').textContent=fmt(debe);$('czQueda').textContent=isNaN(c)?'—':fmt(c);
+  if(isNaN(c)){df.classList.add('hide');return}
+  const dv=r2(c-debe);df.classList.remove('hide');
+  df.className='diff '+(Math.abs(dv)<0.005?'ok':'bad');df.textContent=Math.abs(dv)<0.005?'✓ Cuadra exacto':(dv>0?'Sobra ':'Falta ')+fmt(Math.abs(dv));
+}
 function renderCierre(){
   const d=$('day').value,{z,T,salT,esp}=czCalc(),p=prevCierre(d),dis=z.closed;
   $('czBadge').textContent=dis?'Cerrado '+(z.at||''):'Abierto';$('czBadge').classList.toggle('done',dis);
   $('czFondo').value=z.fondo;$('czFondoHint').textContent=z.fondoAuto&&p?'(quedó en caja el '+p+')':'';
   $('czEf').textContent=fmt(T.ef);$('czBa').textContent=fmt(T.ba);$('czSalT').textContent=fmt(salT);$('czEsp').textContent=fmt(esp);
   $('czSal').innerHTML=z.sal.map((x,i)=>`<div class="sal"><span>${esc(x.d||'Salida')}</span><b>${fmt(x.m)}</b>${dis?'':`<button onclick="delSalida(${i})">✕</button>`}</div>`).join('');
-  $('czCont').value=z.cont;$('czRet').value=z.ret;$('czQueda').value=z.queda;
-  ['czFondo','czCont','czRet','czQueda'].forEach(id=>$(id).disabled=dis);
+  $('czCont').value=z.cont;$('czRet').value=z.ret;
+  ['czFondo','czCont','czRet'].forEach(id=>$(id).disabled=dis);
   $('czSalAdd').classList.toggle('hide',dis);$('czBillBtn').classList.toggle('hide',dis);if(dis)$('bills').classList.add('hide');
   $('bills').innerHTML=BILLS.map(b=>`<label>${b>=10?'Billete':'Moneda'} ${b<1?b.toFixed(2):b}<input type="number" inputmode="numeric" min="0" data-b="${b}" value="${z.bills[b]||''}"></label>`).join('')
     +'<div style="grid-column:1/3;text-align:right;font-weight:bold" id="billT"></div>';
   $('bills').querySelectorAll('input').forEach(i=>i.addEventListener('input',billsChange));billsTotal();
-  const c=num(z.cont),df=$('czDiff');
-  if(isNaN(c)){df.classList.add('hide')}else{const dv=r2(c-esp);df.classList.remove('hide');
-    df.className='diff '+(Math.abs(dv)<0.005?'ok':'bad');df.textContent=Math.abs(dv)<0.005?'✓ Cuadra exacto':(dv>0?'Sobra ':'Falta ')+fmt(Math.abs(dv));}
+  czDiffPaint();
   $('czBtn').textContent=dis?'Reabrir':'Cerrar caja';
   const ks=Object.keys(cz).filter(k=>cz[k].closed).sort().reverse().slice(0,10);
-  $('czHist').innerHTML=ks.length?'<b style="font-size:14px">Cierres anteriores</b>'+ks.map(k=>{const x=cz[k];const dv=r2((num(x.cont)||0)-(x.esp||0));
-    return `<div class="hist"><b>${k}</b> · Contado ${fmt(x.cont)} · A casa <b>${fmt(x.ret)}</b> · Quedó ${fmt(x.queda)}${Math.abs(dv)>=0.005?' · <span style="color:#c62828">'+(dv>0?'Sobró ':'Faltó ')+fmt(Math.abs(dv))+'</span>':''}</div>`}).join(''):'';
+  $('czHist').innerHTML=ks.length?'<b style="font-size:14px">Cierres anteriores</b>'+ks.map(k=>{const x=cz[k];const dv=r2((num(x.cont)||0)-((x.esp||0)-(num(x.ret)||0)));
+    return `<div class="hist"><b>${k}</b> · A casa <b>${fmt(x.ret)}</b> · Quedó en caja ${fmt(x.cont)}${Math.abs(dv)>=0.005?' · <span style="color:#c62828">'+(dv>0?'Sobró ':'Faltó ')+fmt(Math.abs(dv))+'</span>':''}</div>`}).join(''):'';
 }
 function billsTotal(){const z=czDay();const t=r2(BILLS.reduce((a,b)=>a+b*(parseInt(z.bills[b])||0),0));const e=$('billT');if(e)e.textContent='Total contado: '+fmt(t);return t}
-function billsChange(e){const z=czDay();z.bills[e.target.dataset.b]=e.target.value;const t=billsTotal();z.cont=t?t.toFixed(2):'';czSync('cont');czStore();renderCierreLight()}
-function renderCierreLight(){ // actualizar sin redibujar los billetes (para no perder el foco)
-  const {z,esp}=czCalc();$('czCont').value=z.cont;$('czRet').value=z.ret;$('czQueda').value=z.queda;
-  const c=num(z.cont),df=$('czDiff');
-  if(isNaN(c)){df.classList.add('hide')}else{const dv=r2(c-esp);df.classList.remove('hide');
-    df.className='diff '+(Math.abs(dv)<0.005?'ok':'bad');df.textContent=Math.abs(dv)<0.005?'✓ Cuadra exacto':(dv>0?'Sobra ':'Falta ')+fmt(Math.abs(dv));}
-}
-function czSync(from){ // llevar a casa + queda en caja = contado
-  const z=czDay(),c=num(z.cont);if(isNaN(c))return;
-  if(from==='queda'){const q=num(z.queda);if(!isNaN(q))z.ret=r2(c-q).toFixed(2)}
-  else{const rt=num(z.ret);if(!isNaN(rt))z.queda=r2(c-rt).toFixed(2);else if(from==='cont'){z.queda=c.toFixed(2)}}
-}
-$('czFondo').addEventListener('input',()=>{const z=czDay();z.fondo=$('czFondo').value;z.fondoAuto=false;czStore();const {esp}=czCalc();$('czEsp').textContent=fmt(esp);renderCierreLight()});
-$('czCont').addEventListener('input',()=>{const z=czDay();z.cont=$('czCont').value;czSync('cont');czStore();$('czRet').value=z.ret;$('czQueda').value=z.queda;renderCierreLight()});
-$('czRet').addEventListener('input',()=>{const z=czDay();z.ret=$('czRet').value;czSync('ret');czStore();$('czQueda').value=z.queda});
-$('czQueda').addEventListener('input',()=>{const z=czDay();z.queda=$('czQueda').value;czSync('queda');czStore();$('czRet').value=z.ret});
+function billsChange(e){const z=czDay();z.bills[e.target.dataset.b]=e.target.value;const t=billsTotal();z.cont=t?t.toFixed(2):'';z.queda=z.cont;czStore();czDiffPaint();$('czCont').value=z.cont}
+$('czFondo').addEventListener('input',()=>{const z=czDay();z.fondo=$('czFondo').value;z.fondoAuto=false;czStore();const {esp}=czCalc();$('czEsp').textContent=fmt(esp);czDiffPaint()});
+$('czCont').addEventListener('input',()=>{const z=czDay();z.cont=$('czCont').value;z.queda=z.cont;czStore();czDiffPaint()});
+$('czRet').addEventListener('input',()=>{const z=czDay();z.ret=$('czRet').value;czStore();czDiffPaint()});
 function addSalida(){
   const d=prompt('¿Para qué fue? (ej. delivery, almuerzo)','');if(d===null)return;
   const m=num(prompt('Monto sacado de la caja:','')||'');if(isNaN(m)||m<=0){toast('Monto no válido');return}
@@ -735,20 +729,18 @@ function delSalida(i){const z=czDay(),x=z.sal[i];if(!confirm('¿Borrar la salida
 function cerrarCaja(){
   const z=czDay(),{esp}=czCalc();
   if(z.closed){if(!confirm('¿Reabrir el cierre de '+$('day').value+' para corregirlo?'))return;z.closed=false;czStore();renderCierre();return}
-  const c=num(z.cont),q=num(z.queda),rt=num(z.ret);
-  if(isNaN(c)){toast('Pon el efectivo contado');$('czCont').focus();return}
-  if(isNaN(q)||isNaN(rt)){toast('Pon cuánto llevas o cuánto queda');return}
-  if(Math.abs(r2(rt+q-c))>=0.005){toast('Llevar + Queda debe ser igual al contado');return}
-  const dv=r2(c-esp);
-  if(!confirm('Cerrar caja '+$('day').value+'\nContado: '+fmt(c)+(Math.abs(dv)>=0.005?' ('+(dv>0?'sobra ':'falta ')+fmt(Math.abs(dv))+')':'')+'\nLlevar a casa: '+fmt(rt)+'\nQueda en caja: '+fmt(q)))return;
-  z.closed=true;z.esp=esp;z.at=new Date().toTimeString().slice(0,5);czStore();renderCierre();toast('Caja cerrada · '+fmt(q)+' queda para mañana');
+  const c=num(z.cont),rt=num(z.ret);
+  if(isNaN(rt)){toast('Pon cuánto llevas a casa (0 si nada)');$('czRet').focus();return}
+  if(isNaN(c)){toast('Cuenta el efectivo que queda en caja');$('czCont').focus();return}
+  const dv=r2(c-(esp-rt));z.queda=c.toFixed(2);
+  if(!confirm('Cerrar caja '+$('day').value+'\nLlevar a casa: '+fmt(rt)+'\nQueda en caja (contado): '+fmt(c)+(Math.abs(dv)>=0.005?' ('+(dv>0?'sobra ':'falta ')+fmt(Math.abs(dv))+')':' ✓')))return;
+  z.closed=true;z.esp=esp;z.at=new Date().toTimeString().slice(0,5);czStore();renderCierre();toast('Caja cerrada · '+fmt(c)+' queda para mañana');
 }
 function cierreText(){
-  const {z,T,fondo,salT,esp}=czCalc(),c=num(z.cont),dv=isNaN(c)?null:r2(c-esp);
+  const {z,T,fondo,salT,esp}=czCalc(),c=num(z.cont),dv=isNaN(c)?null:r2(c-(esp-(num(z.ret)||0)));
   return `Cierre de caja ${$('day').value}\nFondo inicial: ${fmt(fondo)}\nVentas efectivo: ${fmt(T.ef)}\n`+
     (z.sal.length?z.sal.map(x=>`Salida ${x.d||''}: -${fmt(x.m)}`).join('\n')+'\n':'')+
-    `Efectivo esperado: ${fmt(esp)}\nEfectivo contado: ${isNaN(c)?'-':fmt(c)}${dv!=null&&Math.abs(dv)>=0.005?' ('+(dv>0?'sobra ':'falta ')+fmt(Math.abs(dv))+')':''}\n`+
-    `Llevar a casa: ${fmt(z.ret)}\nQueda en caja: ${fmt(z.queda)}\nBanco: ${fmt(T.ba)}\nTotal ventas: ${fmt(T.t)} (${T.n} ventas)`;
+    `Efectivo esperado: ${fmt(esp)}\nLlevar a casa: ${fmt(z.ret)}\nDebe quedar en caja: ${fmt(esp-(num(z.ret)||0))}\nContado en caja: ${isNaN(c)?'-':fmt(c)}${dv!=null&&Math.abs(dv)>=0.005?' ('+(dv>0?'sobra ':'falta ')+fmt(Math.abs(dv))+')':''}\nBanco: ${fmt(T.ba)}\nTotal ventas: ${fmt(T.t)} (${T.n} ventas)`;
 }
 function copyCierre(){const t=cierreText();if(navigator.clipboard&&window.isSecureContext){navigator.clipboard.writeText(t).then(()=>toast('Cierre copiado'),()=>prompt('Copia el cierre:',t))}else prompt('Copia el cierre:',t)}
 $('day').addEventListener('change',render);
